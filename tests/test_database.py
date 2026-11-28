@@ -219,8 +219,12 @@ def test_admin_order_query_all_statuses_includes_customer_and_items():
     [
         ('women', 'women'),
         ('Women', 'የሴት ልብሶች'),
+        ('women', '👗 የሴቶች ፋሽን'),
+        ('women', "👗 Women's Fashion"),
         ('men', 'men'),
         ('Men', 'የወንድ ልብሶች'),
+        ('men', '👕 የወንዶች ፋሽን'),
+        ('men', "👕 Men's Fashion"),
     ],
 )
 def test_product_queries_match_canonical_and_legacy_category_values(
@@ -236,6 +240,16 @@ def test_product_queries_match_canonical_and_legacy_category_values(
     assert 'lower(btrim(category)) = any(%s)' in query
     assert legacy_value.casefold() in aliases
     assert (limit, offset) == (20, 0)
+
+
+def test_product_queries_can_include_out_of_stock_products():
+    db = make_database()
+
+    db.get_products(category='kids', include_out_of_stock=True)
+
+    query = '\n'.join(db._pool.statements).lower()
+    assert "where lower(status) in ('in stock', 'out of stock')" in query
+    assert "lower(btrim(category)) = any(%s)" in query
 
 
 def test_new_arrivals_and_hot_deals_use_expected_product_fields():

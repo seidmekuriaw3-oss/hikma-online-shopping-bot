@@ -451,7 +451,10 @@ function App({ telegramUser }) {
           </div>
 
           <div className="soft-scrollbar mb-7 flex gap-2 overflow-x-auto pb-2">
-            {[['all', t.all], ...categories.map((name) => [name, am ? categoryLabel(name, true) : name])].map(([value, label]) => (
+            {[
+              ['all', t.all],
+              ...categories.map(({ key, label_en, label_am }) => [key, am ? label_am : label_en]),
+            ].map(([value, label]) => (
               <button key={value} onClick={() => setCategory(value)} className={`shrink-0 rounded-full px-4 py-2.5 text-xs font-medium transition ${category === value ? 'bg-brand-blue text-white' : 'border border-slate-200 bg-white text-slate-600 hover:border-brand-blue/40 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300'}`}>{label}</button>
             ))}
           </div>
@@ -463,7 +466,7 @@ function App({ telegramUser }) {
           ) : (
             <div className="grid grid-cols-2 gap-x-3 gap-y-7 sm:grid-cols-3 sm:gap-x-5 sm:gap-y-9 lg:grid-cols-4 lg:gap-x-6">
               {displayedProducts.map((product) => (
-                <ProductCard key={product.id} product={product} am={am} t={t} favorite={favorites.includes(product.id)} onFavorite={() => toggleFavorite(product.id)} onClick={() => openProduct(product)} onAdd={() => addToCart(product)} />
+                <ProductCard key={product.id} product={product} categories={categories} am={am} t={t} favorite={favorites.includes(product.id)} onFavorite={() => toggleFavorite(product.id)} onClick={() => openProduct(product)} onAdd={() => addToCart(product)} />
               ))}
             </div>
           )}
@@ -527,7 +530,7 @@ function App({ telegramUser }) {
       {panel === 'profile' && <ProfilePanel telegramUser={telegramUser} localOrders={localOrders} favorites={favorites} quantity={quantity} t={t} onClose={closePanel} onTrack={() => { closePanel(); setTrackingOpen(true) }} onFavorites={goFavorites} onSettings={() => openPanel('settings')} />}
       {panel === 'settings' && <SettingsPanel t={t} am={am} dark={dark} quantity={quantity} notificationsEnabled={notificationsEnabled} notifications={notifications} recentlyViewed={recentlyViewed} searchHistory={searchHistory} onClose={closePanel} onLanguage={setLanguage} onTheme={setDark} onToggleNotifications={() => setNotificationsEnabled((current) => !current)} onClearRead={() => setNotifications((current) => current.filter((item) => !item.read))} onClearShoppingData={clearShoppingData} onTrack={() => { closePanel(); setTrackingOpen(true) }} onHelp={goHelp} onSupport={() => { closePanel(); setSupportOpen(true) }} />}
       {notice && products.length > 0 && <div role="status" className="fixed bottom-5 left-1/2 z-[80] -translate-x-1/2 rounded-full bg-brand-blue px-5 py-3 text-sm text-white shadow-xl">{notice}</div>}
-      {selected && <ProductModal product={selected} am={am} t={t} favorite={favorites.includes(selected.id)} onFavorite={() => toggleFavorite(selected.id)} onClose={() => setSelected(null)} onAdd={(amount) => { addToCart(selected, amount); setDrawer(true) }} />}
+      {selected && <ProductModal product={selected} categories={categories} am={am} t={t} favorite={favorites.includes(selected.id)} onFavorite={() => toggleFavorite(selected.id)} onClose={() => setSelected(null)} onAdd={(amount) => { addToCart(selected, amount); setDrawer(true) }} />}
       {drawer && <CartDrawer cart={cart} t={t} am={am} initialName={[telegramUser?.first_name, telegramUser?.last_name].filter(Boolean).join(' ')} subtotal={subtotal} checkout={checkout} setCheckout={setCheckout} onChange={changeQuantity} onRemove={(id) => setCart((current) => current.filter((item) => item.product.id !== id))} onClose={() => { setDrawer(false); setCheckout(false) }} onOrder={(order) => { recordOrder(order); setCart([]); setCheckout(false); setNotice(`${t.orderSuccess} · ${order.order_number}`); setTimeout(() => setNotice(''), 6000) }} />}
       {trackingOpen && <TrackingModal t={t} onClose={() => setTrackingOpen(false)} onTracked={recordTrackedOrder} />}
       {supportOpen && <SupportModal t={t} supportUrl={supportUsername ? `https://t.me/${supportUsername}` : 'https://t.me/'} onClose={() => setSupportOpen(false)} />}
@@ -536,12 +539,12 @@ function App({ telegramUser }) {
   )
 }
 
-function categoryLabel(category, am) {
-  const labels = { men: 'ወንዶች', women: 'ሴቶች', accessories: 'መለዋወጫዎች', footwear: 'ጫማዎች', home: 'የቤት እቃዎች' }
-  return am ? (labels[category.toLowerCase()] || category) : category
+function categoryLabel(category, am, categories) {
+  const option = categories.find(({ key }) => key === category)
+  return option ? (am ? option.label_am : option.label_en) : category
 }
 
-function ProductCard({ product, am, t, favorite, onFavorite, onClick, onAdd }) {
+function ProductCard({ product, categories, am, t, favorite, onFavorite, onClick, onAdd }) {
   const name = product[am ? 'name_am' : 'name_en'] || product.name_en || product.name_am
   const image = product.images?.[0]
   const discount = Number(product.discount_percent)
@@ -561,7 +564,7 @@ function ProductCard({ product, am, t, favorite, onFavorite, onClick, onAdd }) {
         <span className="block truncate text-[13px] font-medium sm:text-sm">{name}</span>
         <span className="mt-1.5 flex min-w-0 items-center justify-between gap-2">
           <span className="shrink-0 text-sm font-semibold">{formatPrice(product.price)}</span>
-          <span className="max-w-[52%] truncate rounded-full bg-slate-100 px-2 py-1 text-[10px] text-slate-600 dark:bg-slate-800 dark:text-slate-300">{am ? categoryLabel(product.category || '', true) : product.category}</span>
+          <span className="max-w-[52%] truncate rounded-full bg-slate-100 px-2 py-1 text-[10px] text-slate-600 dark:bg-slate-800 dark:text-slate-300">{categoryLabel(product.category_key || '', am, categories) || product.category}</span>
         </span>
       </button>
       <div className="mt-2.5 flex items-center gap-2">
@@ -576,7 +579,7 @@ function ProductCard({ product, am, t, favorite, onFavorite, onClick, onAdd }) {
   )
 }
 
-function ProductModal({ product, am, t, favorite, onFavorite, onClose, onAdd }) {
+function ProductModal({ product, categories, am, t, favorite, onFavorite, onClose, onAdd }) {
   const [photo, setPhoto] = useState(0)
   const [count, setCount] = useState(1)
   const [touchStart, setTouchStart] = useState(null)
@@ -603,7 +606,7 @@ function ProductModal({ product, am, t, favorite, onFavorite, onClose, onAdd }) 
           {images.length > 1 && <div className="absolute bottom-4 left-0 right-0 flex justify-center gap-2">{images.map((image, index) => <button key={image} onClick={() => setPhoto(index)} className={`size-2 rounded-full ${index === photo ? 'bg-white' : 'bg-white/45'}`} aria-label={`Photo ${index + 1}`} />)}</div>}
         </div>
         <div className="flex flex-col px-6 py-7 sm:px-10 sm:py-12">
-          <p className="text-xs font-semibold uppercase tracking-[.16em] text-brand-blue-active">{am ? categoryLabel(product.category || '', true) : product.category}</p>
+          <p className="text-xs font-semibold uppercase tracking-[.16em] text-brand-blue-active">{categoryLabel(product.category_key || '', am, categories) || product.category}</p>
           <h2 className="mt-3 text-3xl font-medium leading-tight tracking-[-.04em]">{name}</h2>
           <p className="mt-4 text-lg font-semibold">{formatPrice(product.price)}</p>
           {description && <p className="mt-5 whitespace-pre-line text-sm leading-7 text-slate-600 dark:text-slate-300">{description}</p>}
@@ -870,11 +873,12 @@ function MenuPanel({ t, onClose, onHome, onCategories, onTrack, onFavorites, onP
 }
 
 function CategoriesPanel({ categories, category, am, t, onClose, onChoose }) {
-  const choices = ['all', ...categories]
+  const choices = [['all', t.categoryAll], ...categories.map(({ key, label_en, label_am }) => [
+    key, am ? label_am : label_en,
+  ])]
   return <DrawerPanel title={t.categories} subtitle={t.chooseCategory} t={t} onClose={onClose}>
     <div className="space-y-2">
-      {choices.map((value) => {
-        const label = value === 'all' ? t.categoryAll : am ? categoryLabel(value, true) : value
+      {choices.map(([value, label]) => {
         const selected = category === value
         return <button key={value} type="button" onClick={() => onChoose(value)} aria-current={selected ? 'true' : undefined} className={`flex w-full items-center justify-between rounded-2xl border px-4 py-4 text-left text-sm font-medium transition ${selected ? 'border-brand-blue bg-brand-blue text-white' : 'border-slate-200 bg-white hover:border-brand-blue/40 dark:border-slate-700 dark:bg-slate-900'}`}>
           <span>{label}</span>{selected && <Check size={17} />}

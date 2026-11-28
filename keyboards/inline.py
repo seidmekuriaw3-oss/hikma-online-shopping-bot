@@ -28,6 +28,14 @@ _STOREFRONT_CATEGORY_LABELS = {
 }
 
 
+def get_storefront_categories() -> List[Dict[str, str]]:
+    """Return canonical storefront categories with both localized labels."""
+    return [
+        {'key': key, 'label_am': labels[0], 'label_en': labels[1]}
+        for key, labels in _STOREFRONT_CATEGORY_LABELS.items()
+    ]
+
+
 def get_main_keyboard(lang: str = 'am') -> InlineKeyboardMarkup:
     """Build the welcome keyboard around the storefront category menu."""
     markup = InlineKeyboardMarkup(row_width=2)

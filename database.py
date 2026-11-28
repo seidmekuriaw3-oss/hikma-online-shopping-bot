@@ -25,21 +25,30 @@ logger = get_logger('database')
 _PRODUCT_CATEGORY_ALIASES = {
     'women': (
         'women', 'woman', 'female', 'womens', "women's fashion",
+        '👗 የሴቶች ፋሽን', "👗 women's fashion",
         'የሴት ልብሶች', 'የሴቶች ፋሽን',
     ),
     'men': (
         'men', 'man', 'male', 'mens', "men's fashion",
+        '👕 የወንዶች ፋሽን', "👕 men's fashion",
         'የወንድ ልብሶች', 'የወንዶች ፋሽን',
     ),
-    'kids': ('kids', 'kid', 'baby', 'children', 'kids & baby', 'የልጆች አልባሳት'),
+    'kids': (
+        'kids', 'kid', 'baby', 'children', 'kids & baby',
+        '👶 የልጆች አልባሳት', '👶 kids & baby', 'የልጆች አልባሳት',
+    ),
     'pajamas': (
         'pajamas', 'pyjamas', 'loungewear', 'pajamas & loungewear',
+        '🛌 ፒጃማ እና የቤት ልብስ', '🛌 pajamas & loungewear',
         'ፒጃማ እና የቤት ልብስ',
     ),
-    'shoes': ('shoes', 'shoe', 'footwear', 'shoes & footwear', 'ጫማዎች'),
+    'shoes': (
+        'shoes', 'shoe', 'footwear', 'shoes & footwear',
+        '👟 ጫማዎች', '👟 shoes & footwear', 'ጫማዎች',
+    ),
     'accessories': (
         'accessories', 'accessory', 'bags', 'bags & accessories',
-        'ቦርሳ እና መዋቢያ',
+        '👜 ቦርሳ እና መዋቢያ', '👜 bags & accessories', 'ቦርሳ እና መዋቢያ',
     ),
 }
 _PRODUCT_CATEGORY_LOOKUP = {
@@ -61,9 +70,13 @@ def _json_default(value):
     raise TypeError(f'Object of type {type(value).__name__} is not JSON serializable')
 
 
-def _category_aliases(category: str):
+def product_category_key(category: str):
     normalized = str(category).strip().casefold()
-    canonical = _PRODUCT_CATEGORY_LOOKUP.get(normalized)
+    return _PRODUCT_CATEGORY_LOOKUP.get(normalized)
+
+
+def _category_aliases(category: str):
+    canonical = product_category_key(category)
     return _PRODUCT_CATEGORY_ALIASES.get(canonical) if canonical else None
 
 
@@ -911,10 +924,15 @@ class DatabaseMixin:
             return None
     
     def get_products(self, category: str = None, limit: int = 20, offset: int = 0,
-                     sort_by: str = 'created_at', order: str = 'DESC') -> List[Dict]:
+                     sort_by: str = 'created_at', order: str = 'DESC',
+                     include_out_of_stock: bool = False) -> List[Dict]:
         """ምርቶችን ማግኘት"""
         try:
-            query = "SELECT * FROM products WHERE status = 'In Stock'"
+            query = (
+                "SELECT * FROM products WHERE LOWER(status) IN ('in stock', 'out of stock')"
+                if include_out_of_stock
+                else "SELECT * FROM products WHERE status = 'In Stock'"
+            )
             params = []
 
             if category:

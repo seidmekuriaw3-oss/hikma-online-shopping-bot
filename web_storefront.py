@@ -14,7 +14,8 @@ from flask import Flask, abort, jsonify, request, send_from_directory
 from werkzeug.utils import secure_filename
 
 from config import config
-from database import Database
+from database import Database, product_category_key
+from keyboards.inline import get_storefront_categories
 from models.product import get_images
 
 logger = logging.getLogger(__name__)
@@ -44,6 +45,7 @@ def _phone_digits(phone):
 
 def _product_payload(product):
     item = dict(product)
+    item['category_key'] = product_category_key(item.get('category') or '')
     images = get_images(item)
     item['image_refs'] = images
     item['images'] = [
@@ -107,18 +109,15 @@ def create_app(database=None, admin_token=None, bot=None):
     @app.get('/api/products')
     def products():
         db = get_db()
-        if request.args.get('in_stock', 'true').lower() == 'true':
-            rows = db.get_products(limit=300)
-        else:
-            result = db.execute(
-                "SELECT * FROM products WHERE LOWER(status) IN ('in stock', 'out of stock') ORDER BY created_at DESC LIMIT 300"
-            )
-            rows = [dict(row) for row in result.fetchall()]
-            for row in rows:
-                row['images'] = get_images(row)
         query = request.args.get('q', '').strip().casefold()
         category = request.args.get('category', '').strip().casefold()
         in_stock = request.args.get('in_stock', 'true').lower() == 'true'
+        category_filter = category if category and category != 'all' else None
+        rows = db.get_products(
+            category=category_filter,
+            limit=300,
+            include_out_of_stock=not in_stock,
+        )
         if query:
             rows = [
                 row for row in rows
@@ -126,8 +125,6 @@ def create_app(database=None, admin_token=None, bot=None):
                     'name_am', 'name_en', 'description_am', 'description_en',
                 )).casefold()
             ]
-        if category and category != 'all':
-            rows = [row for row in rows if str(row.get('category') or '').casefold() == category]
         if in_stock:
             rows = [row for row in rows if int(row.get('stock_quantity') or 0) > 0]
         sort = request.args.get('sort', 'newest')
@@ -141,10 +138,7 @@ def create_app(database=None, admin_token=None, bot=None):
 
     @app.get('/api/categories')
     def categories():
-        result = get_db().execute(
-            "SELECT DISTINCT category FROM products WHERE category IS NOT NULL AND BTRIM(category) <> '' ORDER BY category"
-        )
-        return jsonify([row['category'] for row in result.fetchall()])
+        return jsonify(get_storefront_categories())
 
     @app.get('/api/images/<path:image_id>')
     def product_image(image_id):

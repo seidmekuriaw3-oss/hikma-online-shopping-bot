@@ -38,6 +38,7 @@ class Cursor:
 class DatabaseStub:
     def __init__(self):
         self.cursor_instance = Cursor()
+        self.product_queries = []
         self.products = [{
             'id': 5, 'name_en': 'Cotton shirt', 'name_am': 'ሸሚዝ',
             'description_en': 'Soft cotton', 'description_am': '',
@@ -46,7 +47,8 @@ class DatabaseStub:
             'stock_quantity': 3, 'created_at': '2026-03-01',
         }]
 
-    def get_products(self, **_kwargs):
+    def get_products(self, **kwargs):
+        self.product_queries.append(kwargs)
         return list(self.products)
 
     def get_order_by_number(self, order_number):
@@ -87,7 +89,8 @@ class BotStub:
 
 
 def test_catalog_keeps_legacy_and_gallery_images_and_filters():
-    client = create_app(database=DatabaseStub(), admin_token='secret').test_client()
+    database = DatabaseStub()
+    client = create_app(database=database, admin_token='secret').test_client()
 
     response = client.get('/api/products?q=shirt&category=men')
 
@@ -98,6 +101,40 @@ def test_catalog_keeps_legacy_and_gallery_images_and_filters():
         '/api/images/second-photo',
     ]
     assert product['image_refs'] == ['telegram-photo', 'second-photo']
+    assert product['category_key'] == 'men'
+    assert database.product_queries[-1] == {
+        'category': 'men', 'limit': 300, 'include_out_of_stock': False,
+    }
+
+
+def test_categories_api_matches_the_bot_order_and_bilingual_labels():
+    client = create_app(database=DatabaseStub(), admin_token='secret').test_client()
+
+    response = client.get('/api/categories')
+
+    assert response.status_code == 200
+    assert response.get_json() == [
+        {'key': 'women', 'label_am': '👗 የሴቶች ፋሽን', 'label_en': "👗 Women's Fashion"},
+        {'key': 'men', 'label_am': '👕 የወንዶች ፋሽን', 'label_en': "👕 Men's Fashion"},
+        {'key': 'kids', 'label_am': '👶 የልጆች አልባሳት', 'label_en': '👶 Kids & Baby'},
+        {'key': 'pajamas', 'label_am': '🛌 ፒጃማ እና የቤት ልብስ', 'label_en': '🛌 Pajamas & Loungewear'},
+        {'key': 'shoes', 'label_am': '👟 ጫማዎች', 'label_en': '👟 Shoes & Footwear'},
+        {'key': 'accessories', 'label_am': '👜 ቦርሳ እና መዋቢያ', 'label_en': '👜 Bags & Accessories'},
+        {'key': 'new_arrivals', 'label_am': '✨ አዲስ የገቡ', 'label_en': '✨ New Arrivals'},
+        {'key': 'hot_deals', 'label_am': '🔥 ቅናሽ ያላቸው', 'label_en': '🔥 Hot Deals'},
+    ]
+
+
+def test_out_of_stock_catalog_passes_the_selected_category_to_database():
+    database = DatabaseStub()
+    client = create_app(database=database, admin_token='secret').test_client()
+
+    response = client.get('/api/products?category=hot_deals&in_stock=false')
+
+    assert response.status_code == 200
+    assert database.product_queries[-1] == {
+        'category': 'hot_deals', 'limit': 300, 'include_out_of_stock': True,
+    }
 
 
 def test_admin_routes_require_token_and_return_metrics_after_auth():
