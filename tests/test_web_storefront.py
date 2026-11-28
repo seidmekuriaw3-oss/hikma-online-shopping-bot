@@ -39,6 +39,10 @@ class DatabaseStub:
     def __init__(self):
         self.cursor_instance = Cursor()
         self.product_queries = []
+        self.category_counts = {
+            'women': 2, 'men': 1, 'kids': 0, 'pajamas': 0,
+            'shoes': 4, 'accessories': 0, 'new_arrivals': 7, 'hot_deals': 3,
+        }
         self.products = [{
             'id': 5, 'name_en': 'Cotton shirt', 'name_am': 'ሸሚዝ',
             'description_en': 'Soft cotton', 'description_am': '',
@@ -50,6 +54,9 @@ class DatabaseStub:
     def get_products(self, **kwargs):
         self.product_queries.append(kwargs)
         return list(self.products)
+
+    def get_product_category_counts(self):
+        return dict(self.category_counts)
 
     def get_order_by_number(self, order_number):
         if order_number == 'HIK-260301-ABC123':
@@ -114,14 +121,14 @@ def test_categories_api_matches_the_bot_order_and_bilingual_labels():
 
     assert response.status_code == 200
     assert response.get_json() == [
-        {'key': 'women', 'label_am': '👗 የሴቶች ፋሽን', 'label_en': "👗 Women's Fashion"},
-        {'key': 'men', 'label_am': '👕 የወንዶች ፋሽን', 'label_en': "👕 Men's Fashion"},
-        {'key': 'kids', 'label_am': '👶 የልጆች አልባሳት', 'label_en': '👶 Kids & Baby'},
-        {'key': 'pajamas', 'label_am': '🛌 ፒጃማ እና የቤት ልብስ', 'label_en': '🛌 Pajamas & Loungewear'},
-        {'key': 'shoes', 'label_am': '👟 ጫማዎች', 'label_en': '👟 Shoes & Footwear'},
-        {'key': 'accessories', 'label_am': '👜 ቦርሳ እና መዋቢያ', 'label_en': '👜 Bags & Accessories'},
-        {'key': 'new_arrivals', 'label_am': '✨ አዲስ የገቡ', 'label_en': '✨ New Arrivals'},
-        {'key': 'hot_deals', 'label_am': '🔥 ቅናሽ ያላቸው', 'label_en': '🔥 Hot Deals'},
+        {'key': 'women', 'label_am': '👗 የሴቶች ፋሽን', 'label_en': "👗 Women's Fashion", 'count': 2},
+        {'key': 'men', 'label_am': '👕 የወንዶች ፋሽን', 'label_en': "👕 Men's Fashion", 'count': 1},
+        {'key': 'kids', 'label_am': '👶 የልጆች አልባሳት', 'label_en': '👶 Kids & Baby', 'count': 0},
+        {'key': 'pajamas', 'label_am': '🛌 ፒጃማ እና የቤት ልብስ', 'label_en': '🛌 Pajamas & Loungewear', 'count': 0},
+        {'key': 'shoes', 'label_am': '👟 ጫማዎች', 'label_en': '👟 Shoes & Footwear', 'count': 4},
+        {'key': 'accessories', 'label_am': '👜 ቦርሳ እና መዋቢያ', 'label_en': '👜 Bags & Accessories', 'count': 0},
+        {'key': 'new_arrivals', 'label_am': '✨ አዲስ የገቡ', 'label_en': '✨ New Arrivals', 'count': 7},
+        {'key': 'hot_deals', 'label_am': '🔥 ቅናሽ ያላቸው', 'label_en': '🔥 Hot Deals', 'count': 3},
     ]
 
 

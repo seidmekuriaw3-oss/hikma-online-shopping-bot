@@ -138,7 +138,11 @@ def create_app(database=None, admin_token=None, bot=None):
 
     @app.get('/api/categories')
     def categories():
-        return jsonify(get_storefront_categories())
+        counts = get_db().get_product_category_counts()
+        return jsonify([
+            {**category, 'count': int(counts.get(category['key'], 0))}
+            for category in get_storefront_categories()
+        ])
 
     @app.get('/api/images/<path:image_id>')
     def product_image(image_id):

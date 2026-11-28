@@ -229,8 +229,10 @@ function App({ telegramUser }) {
     params.set('sort', sort)
     params.set('in_stock', String(inStock))
     api(`/api/products?${params}`).then(setProducts).catch((error) => setNotice(error.message))
-    api('/api/categories').then(setCategories).catch(() => setCategories([]))
   }, [query, category, sort, inStock])
+  useEffect(() => {
+    api('/api/categories').then(setCategories).catch(() => setCategories([]))
+  }, [])
   useEffect(() => {
     api('/api/config').then((settings) => setSupportUsername(settings.support_username || '')).catch(() => {})
   }, [])
@@ -452,10 +454,15 @@ function App({ telegramUser }) {
 
           <div className="soft-scrollbar mb-7 flex gap-2 overflow-x-auto pb-2">
             {[
-              ['all', t.all],
-              ...categories.map(({ key, label_en, label_am }) => [key, am ? label_am : label_en]),
-            ].map(([value, label]) => (
-              <button key={value} onClick={() => setCategory(value)} className={`shrink-0 rounded-full px-4 py-2.5 text-xs font-medium transition ${category === value ? 'bg-brand-blue text-white' : 'border border-slate-200 bg-white text-slate-600 hover:border-brand-blue/40 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300'}`}>{label}</button>
+              { key: 'all', label: t.all },
+              ...categories.map(({ key, label_en, label_am, count }) => ({
+                key, label: am ? label_am : label_en, count: count ?? 0,
+              })),
+            ].map(({ key, label, count }) => (
+              <button key={key} onClick={() => setCategory(key)} className={`inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-4 py-2.5 text-xs font-medium transition ${category === key ? 'bg-brand-blue text-white' : 'border border-slate-200 bg-white text-slate-600 hover:border-brand-blue/40 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300'}`}>
+                <span>{label}</span>
+                {key !== 'all' && <span className="shrink-0 rounded-full bg-brand-orange px-1.5 py-1 text-[10px] font-bold leading-none tabular-nums text-slate-950">({count})</span>}
+              </button>
             ))}
           </div>
 
@@ -873,15 +880,20 @@ function MenuPanel({ t, onClose, onHome, onCategories, onTrack, onFavorites, onP
 }
 
 function CategoriesPanel({ categories, category, am, t, onClose, onChoose }) {
-  const choices = [['all', t.categoryAll], ...categories.map(({ key, label_en, label_am }) => [
-    key, am ? label_am : label_en,
-  ])]
+  const choices = [
+    { key: 'all', label: t.categoryAll },
+    ...categories.map(({ key, label_en, label_am, count }) => ({
+      key, label: am ? label_am : label_en, count: count ?? 0,
+    })),
+  ]
   return <DrawerPanel title={t.categories} subtitle={t.chooseCategory} t={t} onClose={onClose}>
     <div className="space-y-2">
-      {choices.map(([value, label]) => {
-        const selected = category === value
-        return <button key={value} type="button" onClick={() => onChoose(value)} aria-current={selected ? 'true' : undefined} className={`flex w-full items-center justify-between rounded-2xl border px-4 py-4 text-left text-sm font-medium transition ${selected ? 'border-brand-blue bg-brand-blue text-white' : 'border-slate-200 bg-white hover:border-brand-blue/40 dark:border-slate-700 dark:bg-slate-900'}`}>
-          <span>{label}</span>{selected && <Check size={17} />}
+      {choices.map(({ key, label, count }) => {
+        const selected = category === key
+        return <button key={key} type="button" onClick={() => onChoose(key)} aria-current={selected ? 'true' : undefined} className={`flex w-full items-center gap-3 rounded-2xl border px-4 py-4 text-left text-sm font-medium transition ${selected ? 'border-brand-blue bg-brand-blue text-white' : 'border-slate-200 bg-white hover:border-brand-blue/40 dark:border-slate-700 dark:bg-slate-900'}`}>
+          <span className="min-w-0 flex-1 break-words">{label}</span>
+          {key !== 'all' && <span className="shrink-0 rounded-full bg-brand-orange px-2 py-1 text-xs font-bold leading-none tabular-nums text-slate-950">({count})</span>}
+          {selected && <Check className="shrink-0" size={17} />}
         </button>
       })}
       {categories.length === 0 && <p className="rounded-2xl bg-slate-50 p-4 text-sm text-slate-500 dark:bg-slate-800 dark:text-slate-300">{t.noCategories}</p>}
